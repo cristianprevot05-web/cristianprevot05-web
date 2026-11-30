@@ -1,11 +1,12 @@
 // Gera os SVGs do perfil em ../assets. Uso: npm run assets
 // Métricas (precisa de GITHUB_TOKEN, roda no Actions): node tools/gerar.mjs metricas <pasta>
-// O GitHub não roda JS no README: o Three.js calcula o globo aqui e o movimento
-// vira keyframes CSS dentro do SVG. O texto vira contorno (opentype.js) para
-// sair igual em qualquer sistema.
-import * as THREE from 'three';
+// O GitHub não roda JS no README. O que o site da Axle faz com GSAP e WebGL (contador,
+// pixels, retrato em caracteres com lente, fitas, eco do título, traço à mão) vira aqui
+// keyframes CSS e SMIL calculados no Node. O texto vira contorno (opentype.js).
+// Fontes: instâncias estáticas da Archivo variável e da Caveat do site (fontTools instancer).
 import * as si from 'simple-icons';
 import opentype from 'opentype.js';
+import jpeg from 'jpeg-js';
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -13,101 +14,309 @@ import { pathToFileURL } from 'node:url';
 const [MODE = 'assets', DIR] = process.argv.slice(2);
 const OUT = DIR ? pathToFileURL(resolve(DIR) + '/') : new URL('../assets/', import.meta.url);
 mkdirSync(OUT, { recursive: true });
+const here = (p) => new URL(p, import.meta.url);
 
-// Direção: papel, tinta e um único amarelo, o do cordão de fibra monomodo.
+// Direção: a do site da Axle. Tinta quase preta, papel lilás, violeta e magenta.
 const T = {
-  paper: '#f3efe6', ink: '#151412', inkSoft: '#5b574f', hair: '#d8d1c2', accent: '#f2c230',
-  expoOut: 'cubic-bezier(.16,1,.3,1)', // GSAP expo.out
-  power3Out: 'cubic-bezier(.215,.61,.355,1)', // GSAP power3.out
+  ink: '#0b0713', ink2: '#140d20', paper: '#f2eef8', muted: '#a99fbb', line: '#2a2236',
+  violet: '#5b21d6', orchid: '#9a2bd0', accent: '#e23fa8', accentSoft: '#f08acb',
+  ease: 'cubic-bezier(.2,.7,.2,1)', expoOut: 'cubic-bezier(.16,1,.3,1)', power1In: 'cubic-bezier(.55,.085,.68,.53)',
+  mono: 'ui-monospace,Menlo,Consolas,monospace',
 };
 
-const face = (w) => {
-  const b = readFileSync(new URL(`../node_modules/@fontsource/schibsted-grotesk/files/schibsted-grotesk-latin-${w}-normal.woff`, import.meta.url));
-  return opentype.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
-};
-const F = { regular: face(400), heavy: face(900), bold: face(800) };
+const face = (n) => { const b = readFileSync(here(`fonts/${n}.ttf`)); return opentype.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+const F = { display: face('archivo-display'), brand: face('archivo-brand'), text: face('archivo-text'), semi: face('archivo-semi'), hand: face('caveat') };
+// O toPathData do opentype.js 2 às vezes escreve NaN e cola números; serializo direto dos comandos.
+const pd = (p) => p.commands.map((c) => c.type + [c.x1, c.y1, c.x2, c.y2, c.x, c.y].filter((v) => v !== undefined).map((v) => Math.round(v * 10) / 10).join(' ')).join('');
+const capH = (f, size) => (f.tables.os2.sCapHeight / f.unitsPerEm) * size;
 
 // Texto em contorno. anchor: start | middle | end. ls em em.
 function text(f, s, x, y, size, { anchor = 'start', ls = 0 } = {}) {
   const o = { kerning: true, letterSpacing: ls };
   const w = f.getAdvanceWidth(s, size, o);
   const x0 = anchor === 'end' ? x - w : anchor === 'middle' ? x - w / 2 : x;
-  return { d: f.getPath(s, x0, y, size, o).toPathData(1), w };
+  return { d: pd(f.getPath(s, x0, y, size, o)), w, x: x0 };
+}
+// Um contorno por letra, para digitar letra a letra ou correr numa fita.
+function letters(f, s, x, y, size, ls = 0) {
+  const k = size / f.unitsPerEm, gs = f.stringToGlyphs(s), out = [];
+  let cx = x;
+  gs.forEach((g, i) => {
+    const w = g.advanceWidth * k;
+    const ch = String.fromCodePoint(g.unicode ?? 32);
+    out.push({ d: ch === ' ' ? '' : pd(f.getPath(ch, cx, y, size)), x: cx, w, ch });
+    cx += w + ls * size + (gs[i + 1] ? f.getKerningValue(g, gs[i + 1]) * k : 0);
+  });
+  return out;
 }
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const r1 = (n) => Math.round(n * 10) / 10;
 const r2 = (n) => Math.round(n * 100) / 100;
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+let seed = 11;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 const svg = (w, h, label, css, body) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}">
 <style>${css}</style>
 ${body}
 </svg>\n`;
+const card = (w, h) => `<rect width="${w}" height="${h}" rx="12" fill="${T.ink}"/>`;
 const save = (name, s) => { writeFileSync(new URL(name, OUT), s); console.log(name, (s.length / 1024).toFixed(1) + 'KB'); };
+const foto = (n) => readFileSync(here(`fotos/${n}`));
+const dataUri = (b) => `data:image/jpeg;base64,${b.toString('base64')}`;
 
-// ── Topo: globo em meio-tom sobre o círculo amarelo, título grande ──
-function topo() {
-  const W = 1000, H = 560, CX = 515, CY = 292, R = 178, DUR = 48, F_ = 48;
-  const cam = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
-  cam.position.set(0, 0, 6); cam.lookAt(0, 0, 0);
-  cam.updateMatrixWorld(); cam.updateProjectionMatrix();
-  const tilt = new THREE.Group(); tilt.rotation.set(0.38, 0, -0.16);
-  const spin = new THREE.Group(); tilt.add(spin);
-  const scale = R / ((1 / Math.sqrt(35)) / Math.tan(THREE.MathUtils.degToRad(17.5)));
-  const project = (v) => {
-    const w = v.clone().applyMatrix4(spin.matrixWorld);
-    const p = w.clone().project(cam);
-    return { x: CX + p.x * scale, y: CY - p.y * scale, z: w.z };
-  };
+// Traço à mão (as marcações do "Muito prazer"): uma linha que treme pouco, desenhada por dasharray.
+const handLine = (x0, x1, y, lift = 3) => {
+  const m = (x0 + x1) / 2;
+  return `M${r1(x0)} ${r1(y + lift)}C${r1(x0 + (m - x0) * 0.5)} ${r1(y - lift)} ${r1(m)} ${r1(y + lift)} ${r1(m + 4)} ${r1(y)}S${r1(x1 - 20)} ${r1(y - lift)} ${r1(x1)} ${r1(y + 1)}`;
+};
+const DRAW = `.draw{stroke-dasharray:1;stroke-dashoffset:0;animation:draw .9s ${T.ease} both}@keyframes draw{from{stroke-dashoffset:1}}`;
 
-  // Um clipe de keyframes por anel de latitude; cada ponto toca o mesmo clipe
-  // com atraso negativo (como AnimationAction.time no Three.js).
-  let ringCss = '', dots = '';
-  [-78, -65, -52, -39, -26, -13, 0, 13, 26, 39, 52, 65, 78].forEach((lat, i) => {
-    const a = THREE.MathUtils.degToRad(lat);
-    let kf = '';
-    for (let f = 0; f <= F_; f++) {
-      spin.rotation.y = (2 * Math.PI * f) / F_; tilt.updateMatrixWorld(true);
-      const p = project(new THREE.Vector3(0, Math.sin(a), Math.cos(a)));
-      const o = 0.1 + 0.9 * smooth(-0.15, 0.4, p.z);
-      const s = 0.5 + 0.7 * ((p.z + 1) / 2);
-      kf += `${r2((f / F_) * 100)}%{transform:translate(${r1(p.x)}px,${r1(p.y)}px) scale(${r2(s)});opacity:${r2(o)}}`;
+// Bilhete em Caveat com a seta curva do site ("essa é a gente", "dá pra arrastar").
+function note(s, x, y, { size = 30, rot = -5, arrow, delay = 0, fill = T.accentSoft } = {}) {
+  const t = text(F.hand, s, 0, 0, size);
+  const a = arrow ? `<path class="draw" style="animation-delay:${r2(delay + 0.35)}s" pathLength="1" d="${arrow}" fill="none" stroke="${fill}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` : '';
+  return `<g class="rise" style="animation-delay:${r2(delay)}s"><path transform="translate(${x} ${y}) rotate(${rot})" d="${t.d}" fill="${fill}"/></g>${a}`;
+}
+const arrowPath = (x0, y0, cx, cy, x1, y1) => {
+  const ang = Math.atan2(y1 - cy, x1 - cx), h = 11;
+  const p = (d) => `${r1(x1 + h * Math.cos(ang + d))} ${r1(y1 + h * Math.sin(ang + d))}`;
+  return `M${x0} ${y0}Q${cx} ${cy} ${x1} ${y1}M${p(Math.PI * 0.8)}L${x1} ${y1}L${p(-Math.PI * 0.8)}`;
+};
+
+// ── Topo: contador, pixels, título digitado, retrato em caracteres com a lente ──
+function asciiGrid(file, cols, rows) {
+  const { width: W, height: H, data } = jpeg.decode(foto(file), { useTArray: true });
+  const grid = [];
+  for (let r = 0; r < rows; r++) {
+    const row = [];
+    for (let c = 0; c < cols; c++) {
+      let s = 0, n = 0;
+      for (let y = Math.floor((r * H) / rows); y < Math.floor(((r + 1) * H) / rows); y++)
+        for (let x = Math.floor((c * W) / cols); x < Math.floor(((c + 1) * W) / cols); x++) {
+          const i = (y * W + x) * 4; s += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]; n++;
+        }
+      // Invertido em relação ao shader do site: a foto tem parede clara, então o escuro
+      // (cabelo, olhos, barba) vira letra e a parede some. A borda apaga.
+      const u = (c + 0.5) / cols, v = (r + 0.5) / rows;
+      const edge = smooth(0, 0.12, Math.min(u, 1 - u, v, 1 - v));
+      row.push(Math.pow(smooth(0.2, 0.92, 1 - s / n / 255), 0.8) * edge);
     }
-    ringCss += `@keyframes g${i}{${kf}}.g${i}{animation-name:g${i}}`;
-    const n = Math.max(6, Math.round(40 * Math.cos(a)));
-    for (let k = 0; k < n; k++) dots += `<circle r="2.5" class="d g${i}" style="animation-delay:-${r2((k / n) * DUR)}s"/>`;
-  });
-
-  const mark = text(F.bold, 'cristian prevot.', 56, 74, 26, { ls: -0.02 });
-  const lines = ['antes da', 'ligação do', 'cliente.'].map((s, i) => text(F.heavy, s, 944, 250 + i * 96, 100, { anchor: 'end', ls: -0.045 }));
-  const lede = ['Monitoro a rede de um provedor', 'e escrevo as ferramentas que faltam.'].map((s, i) => text(F.regular, s, 56, 438 + i * 28, 19));
-  const place = text(F.regular, 'Rio de Janeiro', 944, 520, 15, { anchor: 'end' });
-
-  const css = `
-    .d{fill:${T.ink};animation-duration:${DUR}s;animation-timing-function:linear;animation-iteration-count:infinite}
-    ${ringCss}
-    .circle{transform-origin:${CX - 50}px ${CY + 10}px;animation:grow 1.3s ${T.expoOut} .1s both}
-    @keyframes grow{from{transform:scale(.55);opacity:0}to{transform:none;opacity:1}}
-    .globe{animation:fade 1.4s ease .5s both}
-    .rise{animation:rise 1.1s ${T.expoOut} both}
-    @keyframes rise{from{transform:translateY(28px);opacity:0}to{transform:none;opacity:1}}
-    @keyframes fade{from{opacity:0}}
-    @media (prefers-reduced-motion:reduce){.d{animation-play-state:paused}.circle,.globe,.rise{animation:none}}`;
-
-  const body = `<rect width="${W}" height="${H}" rx="10" fill="${T.paper}"/>
-<path class="rise" d="${mark.d}" fill="${T.ink}"/>
-<circle class="circle" cx="${CX - 50}" cy="${CY + 10}" r="205" fill="${T.accent}"/>
-<g class="globe">${dots}</g>
-${lines.map((l, i) => `<path class="rise" style="animation-delay:${r2(0.35 + i * 0.12)}s" d="${l.d}" fill="${T.ink}" stroke="${T.paper}" stroke-width="7" stroke-linejoin="round" paint-order="stroke"/>`).join('\n')}
-${lede.map((l, i) => `<path class="rise" style="animation-delay:${r2(0.8 + i * 0.08)}s" d="${l.d}" fill="${T.ink}"/>`).join('\n')}
-<path d="${place.d}" fill="${T.inkSoft}"/>`;
-
-  save('topo.svg', svg(W, H, 'Cristian Prevot. Antes da ligação do cliente. Monitoro a rede de um provedor e escrevo as ferramentas que faltam. Rio de Janeiro. Um globo de pontos gira sobre um círculo amarelo.', css, body));
+    grid.push(row);
+  }
+  return grid;
 }
 
-// ── Ferramentas: os logos em tinta, sem caixas ──
+function topo() {
+  const W = 1000, H = 560, PX = 548, PY = 112, PS = 408, COLS = 51, CELL = PS / COLS;
+  const RAMP = ' .:-+x#', BANDS = [T.violet, T.accent, T.paper];
+
+  // Retrato: uma linha de texto por faixa de cor, com espaços onde a letra é de outra faixa.
+  const grid = asciiGrid('retrato.jpg', COLS, COLS);
+  const rows = grid.map((row, r) => {
+    const y = r1(PY + (r + 0.78) * CELL);
+    const lines = BANDS.map((fill, b) => {
+      const s = row.map((v) => { const i = Math.round(v * (RAMP.length - 1)); return i && Math.min(2, Math.floor((i - 1) / 2)) === b ? RAMP[i] : ' '; }).join('');
+      return s.trim() ? `<text x="${PX}" y="${y}" fill="${fill}" textLength="${PS}" lengthAdjust="spacing">${s}</text>` : '';
+    }).join('');
+    return `<g class="row" style="animation-delay:${r2(1.45 + r * 0.018 + rnd() * 0.12)}s">${lines}</g>`;
+  }).join('\n');
+
+  // Título digitado com o cursor magenta.
+  const SIZE = 88, X = 48, ch = capH(F.display, SIZE);
+  const heads = ['ANTES DA', 'LIGAÇÃO DO', 'CLIENTE.'].map((s, i) => letters(F.display, s, X, 200 + i * 84, SIZE, 0.005));
+  const glyphs = heads.flatMap((l, i) => l.map((g) => ({ ...g, base: 200 + i * 84 })));
+  const T0 = 1.55, STEP = 0.042, typed = [];
+  let caretKf = '';
+  glyphs.forEach((g, k) => {
+    const at = T0 + k * STEP;
+    if (g.d) typed.push(`<path class="on" style="animation-delay:${r2(at)}s" d="${g.d}"/>`);
+    caretKf += `${r2((k / glyphs.length) * 100)}%{transform:translate(${r1(g.x + g.w + 5)}px,${r1(g.base - ch)}px)}`;
+  });
+  const last = glyphs.at(-1), typeEnd = T0 + glyphs.length * STEP;
+  const widest = Math.max(...heads.map((l) => l.at(-1).x + l.at(-1).w));
+  if (widest > PX - 40) console.warn('topo: título encosta no retrato', widest);
+
+  // Lede com o sublinhado à mão em "ferramentas que faltam".
+  const L2 = 'e escrevo as ', MARK = 'ferramentas que faltam';
+  const lede = [text(F.text, 'Monitoro a rede de um provedor', X, 432, 20), text(F.text, L2 + MARK + '.', X, 462, 20)];
+  const mx0 = X + F.text.getAdvanceWidth(L2, 20), mx1 = mx0 + F.text.getAdvanceWidth(MARK, 20);
+
+  // Contador do carregamento, depois os pixels.
+  const counts = [0, 4, 11, 19, 28, 37, 49, 61, 72, 83, 91, 97, 100];
+  const loader = counts.map((n, i) => {
+    const at = 0.08 * i, last_ = i === counts.length - 1;
+    const d = text(F.display, String(n).padStart(3, '0'), W / 2, 312, 150, { anchor: 'middle' }).d;
+    return `<path class="${last_ ? 'hold' : 'tick'}" style="animation-delay:${r2(at)}s" d="${d}" fill="${T.paper}"/>`;
+  }).join('');
+  const sub = text(F.text, 'Cristian Prevot, Rio de Janeiro', W / 2, 352, 15, { anchor: 'middle' });
+  const PC = 16, PR = 9, pw = W / PC, ph = H / PR;
+  let pixels = '';
+  for (let r = 0; r < PR; r++) for (let c = 0; c < PC; c++) {
+    const on = 1.02 + rnd() * 0.3, off = 1.48 + rnd() * 0.34, u = rnd();
+    const fill = u < 0.16 ? T.accent : u < 0.32 ? T.violet : u < 0.66 ? T.ink2 : '#1d1230';
+    pixels += `<rect x="${r1(c * pw)}" y="${r1(r * ph)}" width="${r1(pw + 0.5)}" height="${r1(ph + 0.5)}" fill="${fill}" style="animation-delay:${r2(on)}s;animation-duration:${r2(off - on)}s"/>`;
+  }
+
+  // A lente: a foto de verdade num círculo que passeia pelo rosto.
+  // Com movimento reduzido, a mesma foto aparece numa lente parada no rosto.
+  const lensPath = `M748 330C800 286 842 318 818 372S712 420 690 370S700 352 748 330Z`;
+  const move = `<animateMotion dur="11s" begin="3.3s" repeatCount="indefinite" path="${lensPath}"/>`;
+  const lens = (cls, circle) => `<g class="${cls}"><clipPath id="${cls}-c">${circle('')}</clipPath>
+<use href="#foto" clip-path="url(#${cls}-c)"/>${circle(` fill="none" stroke="${T.accent}" stroke-width="2.5"`)}</g>`;
+  const lenses = `<defs><image id="foto" href="${dataUri(foto('retrato.jpg'))}" x="${PX}" y="${PY}" width="${PS}" height="${PS}" preserveAspectRatio="xMidYMid slice"/></defs>
+${lens('lens-move', (a) => `<circle r="78"${a}>${move}</circle>`)}
+${lens('lens-still', (a) => `<circle cx="748" cy="330" r="78"${a}/>`)}`;
+
+  const css = `
+    text{font:600 12.6px ${T.mono};white-space:pre}
+    .row{animation:on .35s ease both}
+    .on{animation:on .01s both}
+    @keyframes on{from{opacity:0}}
+    .caret{animation:caret ${r2(typeEnd - T0)}s steps(1,end) ${T0}s both,blink 1.1s steps(1,end) ${r2(typeEnd + 0.3)}s infinite}
+    @keyframes caret{${caretKf}100%{transform:translate(${r1(last.x + last.w + 5)}px,${r1(last.base - ch)}px)}}
+    @keyframes blink{50%{opacity:0}}
+    .rise{animation:rise 1s ${T.expoOut} both}
+    @keyframes rise{from{transform:translateY(16px);opacity:0}}
+    .lens-move{animation:on .6s ease 3.2s both}
+    .lens-still{display:none}
+    .tick{opacity:0;animation:flash .08s step-end}
+    @keyframes flash{0%,100%{opacity:1}}
+    .hold{opacity:0;animation:flash .5s step-end .96s}
+    .loader{animation:gone .01s 1.4s forwards}
+    @keyframes gone{to{opacity:0;visibility:hidden}}
+    .px rect{opacity:0;animation-name:flash;animation-timing-function:step-end}
+    ${DRAW}
+    @media (prefers-reduced-motion:reduce){
+      .intro,.px,.lens-move{display:none}.lens-still{display:inline}
+      .row,.on,.caret,.rise,.draw{animation:none}}`;
+
+  const outline = text(F.display, 'PREVOT', 40, 640, 250, { ls: 0.01 });
+  const brand = text(F.brand, 'CRISTIAN PREVOT', X, 62, 22);
+  const place = text(F.text, 'Rio de Janeiro', W - 48, 62, 15, { anchor: 'end' });
+  const body = `${card(W, H)}
+<path d="${outline.d}" fill="none" stroke="${T.orchid}" stroke-opacity=".28" stroke-width="1.5"/>
+<path d="${brand.d}" fill="${T.paper}"/><path d="${place.d}" fill="${T.muted}"/>
+<g>${rows}</g>
+${lenses}
+<g fill="${T.paper}">${typed.join('')}</g>
+<rect class="caret" width="7" height="${r1(ch)}" fill="${T.accent}" transform="translate(${r1(last.x + last.w + 5)} ${r1(last.base - ch)})"/>
+${lede.map((l, i) => `<path class="rise" style="animation-delay:${r2(2.5 + i * 0.08)}s" d="${l.d}" fill="${T.paper}"/>`).join('')}
+<path class="draw" style="animation-delay:3.1s" pathLength="1" d="${handLine(mx0 - 2, mx1 + 2, 472)}" fill="none" stroke="${T.accent}" stroke-width="2.4" stroke-linecap="round"/>
+${note('esse sou eu', 590, 150, { rot: -7, delay: 3.0, fill: T.paper, arrow: arrowPath(712, 132, 760, 118, 790, 172) })}
+<g class="intro loader"><rect width="${W}" height="${H}" rx="12" fill="${T.ink}"/>${loader}<path d="${sub.d}" fill="${T.muted}"/></g>
+<g class="intro px">${pixels}</g>`;
+
+  save('topo.svg', svg(W, H, 'Cristian Prevot, Rio de Janeiro. Antes da ligação do cliente. Monitoro a rede de um provedor e escrevo as ferramentas que faltam. Retrato desenhado com caracteres, com uma lente que mostra a foto.', css, body));
+}
+
+// ── Fitas: duas faixas que se cruzam, com o texto correndo nelas ──
+// Cada letra toca o mesmo clipe de keyframes com atraso negativo (a posição dela na fita).
+function fitas() {
+  const W = 1000, H = 300, SIZE = 30, DUR = 34;
+  const bez = (p, t) => { const u = 1 - t; return [0, 1].map((k) => u * u * u * p[0][k] + 3 * u * u * t * p[1][k] + 3 * u * t * t * p[2][k] + t * t * t * p[3][k]); };
+  const along = (segs) => {
+    const pts = [];
+    segs.forEach((s, j) => { for (let i = j ? 1 : 0; i <= 300; i++) pts.push(bez(s, i / 300)); });
+    const acc = [0];
+    for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const at = (d) => {
+      let i = 1;
+      while (i < acc.length - 1 && acc[i] < d) i++;
+      const [a, b] = [pts[i - 1], pts[i]], k = (d - acc[i - 1]) / (acc[i] - acc[i - 1] || 1);
+      return { x: a[0] + (b[0] - a[0]) * k, y: a[1] + (b[1] - a[1]) * k, deg: (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI };
+    };
+    const dPath = `M${segs[0][0].join(' ')}` + segs.map((s) => `C${s[1].join(' ')} ${s[2].join(' ')} ${s[3].join(' ')}`).join('');
+    return { len: acc.at(-1), at, dPath };
+  };
+  const bands = [
+    { id: 'a', band: T.violet, ink: T.paper, dir: -1, segs: [[[-160, 250], [120, 250], [250, 58], [528, 84]], [[528, 84], [806, 110], [900, 232], [1160, 56]]],
+      say: 'MONITORAMENTO DE REDES × OLT, CTO E LINK × PAINÉIS NO GRAFANA × ZABBIX E IXC × ' },
+    { id: 'b', band: T.accent, ink: T.ink, dir: 1, segs: [[[-160, 58], [150, 30], [290, 250], [570, 226]], [[570, 226], [850, 202], [920, 76], [1160, 252]]],
+      say: 'RIO DE JANEIRO × AUTOMAÇÃO × AGENTES DE IA × AS FERRAMENTAS QUE FALTAM × ' },
+  ];
+  const defs = new Map();
+  let css = '', body = '';
+  for (const b of bands) {
+    const path = along(b.segs);
+    const unit = letters(F.display, b.say, 0, 0, SIZE, 0.02);
+    const unitW = unit.at(-1).x + unit.at(-1).w;
+    const reps = Math.max(1, Math.floor(path.len / unitW));
+    const extra = (path.len - reps * unitW) / (reps * unit.length);
+    let kf = '';
+    for (let f = 0; f <= 120; f++) {
+      const d = b.dir < 0 ? path.len * (1 - f / 120) : (path.len * f) / 120, p = path.at(Math.min(path.len, d));
+      kf += `${r2((f / 120) * 100)}%{transform:translate(${r1(p.x)}px,${r1(p.y)}px) rotate(${r1(p.deg)}deg)}`;
+    }
+    css += `@keyframes f${b.id}{${kf}}.f${b.id}{animation:f${b.id} ${DUR}s linear infinite}`;
+    let uses = '', s = 0;
+    for (let r = 0; r < reps; r++) for (const g of unit) {
+      const mid = s + g.w / 2;
+      if (g.d) {
+        const key = `${b.id}${g.ch}`;
+        if (!defs.has(key)) defs.set(key, { id: `g${defs.size}`, d: letters(F.display, g.ch, -g.w / 2, capH(F.display, SIZE) / 2, SIZE)[0].d, fill: b.ink });
+        const phase = b.dir < 0 ? 1 - mid / path.len : mid / path.len;
+        uses += `<use href="#${defs.get(key).id}" class="f${b.id}" style="animation-delay:-${r2(phase * DUR)}s"/>`;
+      }
+      s += g.w + extra;
+    }
+    body += `<path d="${path.dPath}" fill="none" stroke="${b.band}" stroke-width="58"/>\n<g>${uses}</g>\n`;
+  }
+  const defsSvg = `<defs>${[...defs.values()].map((g) => `<path id="${g.id}" d="${g.d}" fill="${g.fill}"/>`).join('')}</defs>`;
+  css += `@media (prefers-reduced-motion:reduce){use{animation-play-state:paused}}`;
+  save('fitas.svg', svg(W, H, `Duas fitas que se cruzam: ${bands.map((b) => b.say.replace(/ × $/, '').toLowerCase()).join('; ')}.`, css, `${card(W, H)}\n${defsSvg}\n${body}`));
+}
+
+// ── Títulos de seção com o eco violeta e magenta do "Muito prazer." ──
+function titulo(name, s, { note: n, chips = [], h = 210 } = {}) {
+  const W = 1000, H = h, SIZE = 150, t = text(F.display, s, 40, 162, SIZE, { ls: 0.005 }), off = r1(SIZE * 0.42);
+  const chipSvg = chips.map(([label, fill, ink, x, y, rot], i) => {
+    const l = text(F.semi, label, 0, 0, 17), w = l.w + 36;
+    return `<g class="bob" style="animation-delay:${r2(0.9 + i * 0.12)}s,${r2(i * 0.7)}s"><g transform="translate(${x} ${y}) rotate(${rot})"><rect x="${r1(-w / 2)}" y="-19" width="${r1(w)}" height="38" rx="19" fill="${fill}"/><path transform="translate(${r1(-l.w / 2)} 6)" d="${l.d}" fill="${ink}"/></g></g>`;
+  }).join('');
+  const css = `
+    .ghost{opacity:0}.g1{animation:g1 1.4s ${T.power1In} .2s both}.g2{animation:g2 1.4s ${T.power1In} .2s both}
+    @keyframes g1{from{transform:translateY(-${off}px);opacity:1}to{transform:none;opacity:0}}
+    @keyframes g2{from{transform:translateY(${off}px);opacity:1}to{transform:none;opacity:0}}
+    .rise{animation:rise 1s ${T.expoOut} both}
+    @keyframes rise{from{transform:translateY(14px);opacity:0}}
+    .bob{animation:rise 1s ${T.expoOut} both,bob 4s ease-in-out infinite alternate}
+    @keyframes bob{to{transform:translateY(-5px)}}
+    ${DRAW}
+    @media (prefers-reduced-motion:reduce){.ghost,.g1,.g2{animation:none}.rise,.bob,.draw{animation:none}}`;
+  const body = `${card(W, H)}
+<path class="ghost g1" d="${t.d}" fill="${T.violet}"/><path class="ghost g2" d="${t.d}" fill="${T.accent}"/>
+<path d="${t.d}" fill="${T.paper}"/>
+${n ? note(n.text, n.x, n.y, { rot: n.rot ?? -5, delay: 1.1, arrow: n.arrow }) : ''}${chipSvg}`;
+  save(`${name}.svg`, svg(W, H, s.charAt(0) + s.slice(1).toLowerCase(), css, body));
+}
+
+// ── Projeto: o print com as cruzes de registro do eixo e a separação RGB que assenta ──
+function projeto(name, file, n, total, alt) {
+  const b = foto(file), { width: w, height: h } = jpeg.decode(b, { useTArray: true });
+  const W = 1000, P = 40, iw = W - 2 * P, ih = Math.round((iw * h) / w), H = ih + 2 * P + 34;
+  const cross = (x, y) => `M${x - 8} ${y}h16M${x} ${y - 8}v16`;
+  const num = text(F.semi, `${String(n).padStart(2, '0')} / ${String(total).padStart(2, '0')}`, W - P, H - 26, 15, { anchor: 'end' });
+  const split = (dx) => `<feOffset dx="0"><animate attributeName="dx" values="${dx};0" dur="1.1s" begin="0s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".16 1 .3 1"/></feOffset>`;
+  const css = `
+    .shot{animation:rise 1s ${T.expoOut} both}
+    @keyframes rise{from{transform:translateY(18px);opacity:0}}
+    @media (prefers-reduced-motion:reduce){.shot{animation:none}.shot image{filter:none}}`;
+  const body = `${card(W, H)}
+<defs><clipPath id="r"><rect x="${P}" y="${P}" width="${iw}" height="${ih}" rx="8"/></clipPath>
+<filter id="rgb" x="-3%" y="0" width="106%" height="100%" color-interpolation-filters="sRGB">
+<feColorMatrix in="SourceGraphic" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/>${split(14).replace('<feOffset', '<feOffset result="R"')}
+<feColorMatrix in="SourceGraphic" values="0 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"/>${split(-14).replace('<feOffset', '<feOffset result="GB"')}
+<feBlend in="R" in2="GB" mode="screen"/></filter></defs>
+<g class="shot"><g clip-path="url(#r)"><image href="${dataUri(b)}" x="${P}" y="${P}" width="${iw}" height="${ih}" filter="url(#rgb)"/></g></g>
+<path d="${[cross(P - 14, P - 14), cross(W - P + 14, P - 14), cross(P - 14, P + ih + 14), cross(W - P + 14, P + ih + 14)].join('')}" stroke="${T.muted}" stroke-width="1.5"/>
+<path d="${num.d}" fill="${T.muted}"/>`;
+  save(`${name}.svg`, svg(W, H, alt, css, body));
+}
+
+// ── Ferramentas: os logos em papel sobre a tinta ──
 function ferramentas() {
   const W = 1000, H = 236;
   const tools = [
@@ -120,29 +329,37 @@ function ferramentas() {
   const items = tools.map(([slug, label], i) => {
     const cx = x0 + (i % 8) * col + col / 2, y = 34 + Math.floor(i / 8) * 100;
     const ic = slug === 'zabbix'
-      ? `<rect x="${cx - 15}" y="${y}" width="30" height="30" rx="4" fill="${T.ink}"/><path d="${text(F.heavy, 'Z', cx, y + 23, 22, { anchor: 'middle' }).d}" fill="${T.paper}"/>`
-      : `<path transform="translate(${cx - 15} ${y}) scale(${30 / 24})" fill="${T.ink}" d="${si['si' + slug[0].toUpperCase() + slug.slice(1)].path}"/>`;
-    return `<g class="rise" style="animation-delay:${r2(0.05 * i)}s">${ic}<path d="${text(F.regular, label, cx, y + 56, 14, { anchor: 'middle' }).d}" fill="${T.inkSoft}"/></g>`;
+      ? `<rect x="${cx - 15}" y="${y}" width="30" height="30" rx="4" fill="${T.paper}"/><path d="${text(F.display, 'Z', cx, y + 24, 24, { anchor: 'middle' }).d}" fill="${T.ink}"/>`
+      : `<path transform="translate(${cx - 15} ${y}) scale(${30 / 24})" fill="${T.paper}" d="${si['si' + slug[0].toUpperCase() + slug.slice(1)].path}"/>`;
+    return `<g class="rise" style="animation-delay:${r2(0.05 * i)}s">${ic}<path d="${text(F.text, label, cx, y + 56, 14, { anchor: 'middle' }).d}" fill="${T.muted}"/></g>`;
   }).join('\n');
-  const css = `.rise{animation:rise .9s ${T.power3Out} both}@keyframes rise{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+  const css = `.rise{animation:rise .9s ${T.expoOut} both}@keyframes rise{from{transform:translateY(10px);opacity:0}}
     @media (prefers-reduced-motion:reduce){.rise{animation:none}}`;
-  save('ferramentas.svg', svg(W, H, `Ferramentas: ${tools.map((t) => t[1]).join(', ')}.`, css, `<rect width="${W}" height="${H}" rx="10" fill="${T.paper}"/>\n${items}`));
+  save('ferramentas.svg', svg(W, H, `Ferramentas: ${tools.map((t) => t[1]).join(', ')}.`, css, `${card(W, H)}\n${items}`));
 }
 
-// ── Retrato: a foto num círculo sobre o mesmo círculo amarelo do topo, fundo transparente ──
-function retrato() {
-  const W = 420, H = 400;
-  const foto = readFileSync(new URL('../assets/retrato.jpg', import.meta.url)).toString('base64');
+// ── Contato: o letreiro "Vamos conversar?" que corre, com o X em degradê ──
+function contato() {
+  const W = 1000, H = 330, SIZE = 128, Y = 168;
+  const word = text(F.display, 'VAMOS CONVERSAR?', 0, Y, SIZE, { ls: 0.005 });
+  const x = text(F.display, '×', 0, Y, SIZE);
+  const gap = 40, unit = word.w + gap + x.w + gap;
+  const strip = [0, 1, 2].map((i) => `<path transform="translate(${r1(i * unit)} 0)" d="${word.d}" fill="${T.paper}"/><path transform="translate(${r1(i * unit + word.w + gap)} 0)" d="${x.d}" fill="url(#x)"/>`).join('');
+  const pill = text(F.semi, 'Falar comigo no LinkedIn', 0, 0, 18), pw = pill.w + 44;
   const css = `
-    .circle{transform-origin:165px 235px;animation:grow 1.3s ${T.expoOut} .1s both}
-    .foto{animation:rise 1.1s ${T.expoOut} .35s both}
-    @keyframes grow{from{transform:scale(.55);opacity:0}to{transform:none;opacity:1}}
-    @keyframes rise{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
-    @media (prefers-reduced-motion:reduce){.circle,.foto{animation:none}}`;
-  const body = `<defs><clipPath id="c"><circle cx="240" cy="180" r="150"/></clipPath></defs>
-<circle class="circle" cx="165" cy="235" r="150" fill="${T.accent}"/>
-<g class="foto"><circle cx="240" cy="180" r="153" fill="${T.paper}"/><image href="data:image/jpeg;base64,${foto}" x="90" y="30" width="300" height="300" clip-path="url(#c)"/></g>`;
-  save('retrato.svg', svg(W, H, 'Retrato de Cristian Prevot sobre um círculo amarelo.', css, body));
+    .run{animation:run 16s linear infinite}
+    @keyframes run{to{transform:translateX(-${r1(unit)}px)}}
+    .rise{animation:rise 1s ${T.expoOut} both}
+    @keyframes rise{from{transform:translateY(14px);opacity:0}}
+    ${DRAW}
+    @media (prefers-reduced-motion:reduce){.run{animation-play-state:paused}.rise,.draw{animation:none}}`;
+  const body = `${card(W, H)}
+<defs><linearGradient id="x" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${T.violet}"/><stop offset="1" stop-color="${T.accent}"/></linearGradient></defs>
+<g class="run">${strip}</g>
+${note('é por aqui', 470, 268, { rot: -4, delay: 0.6, arrow: arrowPath(600, 256, 650, 226, 690, 262) })}
+<g class="rise" style="animation-delay:.4s"><rect x="${W - 48 - pw}" y="236" width="${r1(pw)}" height="52" rx="26" fill="${T.accent}"/><path transform="translate(${r1(W - 48 - pw + 22)} 268)" d="${pill.d}" fill="${T.ink}"/></g>
+<path d="${text(F.text, 'Rio de Janeiro', 48, 268, 15).d}" fill="${T.muted}"/>`;
+  save('contato.svg', svg(W, H, 'Vamos conversar? Falar comigo no LinkedIn.', css, body));
 }
 
 // ── Métricas: calendário isométrico e números do último ano, com dados reais da API ──
@@ -181,7 +398,7 @@ async function metricas(login) {
   // Isometria: semana anda para a direita e para baixo, dia da semana para a esquerda e para baixo.
   const s = 10.2, a = s * Math.cos(Math.PI / 6), b = s / 2, ox = 105, oy = 84, g = 0.1;
   const P = (w, d, z) => `${r1(ox + (w - d) * a)},${r1(oy + (w + d) * b - z)}`;
-  const tops = [T.paper === '#f3efe6' ? '#e4ddcf' : T.hair, '#f7e3a1', '#f2cf63', T.accent, '#c99700'];
+  const tops = ['#2a2236', '#3b1f7a', T.violet, T.orchid, T.accent];
   const cols = cal.weeks.map((wd, w) => {
     const boxes = wd.contributionDays.map((day) => {
       const c = day.contributionCount, d = day.weekday;
@@ -189,23 +406,23 @@ async function metricas(login) {
       const h = c ? 4 + 34 * Math.sqrt(c / max) : 1.4;
       const [w0, w1, d0, d1] = [w + g, w + 1 - g, d + g, d + 1 - g], t = tops[lvl];
       // Dia sem contribuição vira só o losango de cima: as laterais teriam 1px e pesam no arquivo.
-      if (!c) return `<path fill="${shade(t, 0.9)}" d="M${P(w0, d0, 0)}L${P(w1, d0, 0)}L${P(w1, d1, 0)}L${P(w0, d1, 0)}Z"/>`;
-      return `<path fill="${shade(t, 0.86)}" d="M${P(w0, d1, 0)}L${P(w1, d1, 0)}L${P(w1, d1, h)}L${P(w0, d1, h)}Z"/>`
-        + `<path fill="${shade(t, 0.74)}" d="M${P(w1, d0, 0)}L${P(w1, d1, 0)}L${P(w1, d1, h)}L${P(w1, d0, h)}Z"/>`
+      if (!c) return `<path fill="${t}" d="M${P(w0, d0, 0)}L${P(w1, d0, 0)}L${P(w1, d1, 0)}L${P(w0, d1, 0)}Z"/>`;
+      return `<path fill="${shade(t, 0.78)}" d="M${P(w0, d1, 0)}L${P(w1, d1, 0)}L${P(w1, d1, h)}L${P(w0, d1, h)}Z"/>`
+        + `<path fill="${shade(t, 0.6)}" d="M${P(w1, d0, 0)}L${P(w1, d1, 0)}L${P(w1, d1, h)}L${P(w1, d0, h)}Z"/>`
         + `<path fill="${t}" d="M${P(w0, d0, h)}L${P(w1, d0, h)}L${P(w1, d1, h)}L${P(w0, d1, h)}Z"/>`;
     }).join('');
     return `<g class="col" style="animation-delay:${r2(0.1 + w * 0.018)}s">${boxes}</g>`;
   }).join('\n');
 
   const paths = [];
-  const put = (f, str, x, y, size, o = {}, fill = T.ink) => { paths.push(`<path d="${text(f, str, x, y, size, o).d}" fill="${fill}"/>`); };
+  const put = (f, str, x, y, size, o = {}, fill = T.paper) => { paths.push(`<path d="${text(f, str, x, y, size, o).d}" fill="${fill}"/>`); };
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
   const [yy, mm, dd] = top.date.split('-');
 
   // Coluna da direita: o total e as linhas.
   const RX = 640, RR = 960;
-  put(F.heavy, String(cal.totalContributions), RX, 112, 76, { ls: -0.04 });
-  put(F.regular, 'contribuições no último ano', RX, 142, 17, {}, T.inkSoft);
+  put(F.display, String(cal.totalContributions), RX, 116, 92);
+  put(F.text, 'contribuições no último ano', RX, 146, 17, {}, T.muted);
   const rows = [
     ['sequência atual', plural(cur, 'dia', 'dias')],
     ['maior sequência', plural(best, 'dia', 'dias')],
@@ -213,44 +430,56 @@ async function metricas(login) {
     ['repositórios públicos', String(u.repositories.totalCount)],
   ];
   const lines = rows.map(([k, v], i) => {
-    const y = 196 + i * 46;
-    put(F.regular, k, RX, y, 16, {}, T.inkSoft);
-    put(F.bold, v, RR, y, 17, { anchor: 'end' });
-    return `<rect x="${RX}" y="${y - 30}" width="${RR - RX}" height="1" fill="${T.hair}"/>`;
+    const y = 200 + i * 46;
+    put(F.text, k, RX, y, 16, {}, T.muted);
+    put(F.semi, v, RR, y, 17, { anchor: 'end' });
+    return `<rect x="${RX}" y="${y - 30}" width="${RR - RX}" height="1" fill="${T.line}"/>`;
   }).join('');
 
   // Embaixo: dias da semana e linguagens.
-  put(F.bold, 'por dia da semana', 40, 446, 16);
+  put(F.semi, 'por dia da semana', 40, 446, 16);
   const wmax = Math.max(1, ...wk);
   const bars = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((n, i) => {
     const x = 40 + i * 74, bh = wk[i] ? Math.max(3, (wk[i] / wmax) * 52) : 1;
-    put(F.regular, n, x + 22, 546, 14, { anchor: 'middle' }, T.inkSoft);
-    if (wk[i]) put(F.bold, String(wk[i]), x + 22, 520 - bh - 7, 13, { anchor: 'middle' });
-    return `<rect class="bar" style="animation-delay:${r2(1 + i * 0.06)}s" x="${x + 4}" y="${520 - bh}" width="36" height="${r1(bh)}" rx="2" fill="${wk[i] === wmax ? T.ink : T.accent}"/>`;
+    put(F.text, n, x + 22, 546, 14, { anchor: 'middle' }, T.muted);
+    if (wk[i]) put(F.semi, String(wk[i]), x + 22, 520 - bh - 7, 13, { anchor: 'middle' });
+    return `<rect class="bar" style="animation-delay:${r2(1 + i * 0.06)}s" x="${x + 4}" y="${520 - bh}" width="36" height="${r1(bh)}" rx="2" fill="${wk[i] === wmax ? T.accent : T.violet}"/>`;
   }).join('');
-  put(F.bold, 'linguagens', RX, 446, 16);
-  const swatch = [T.ink, T.accent, T.inkSoft, '#c99700', T.hair];
+  put(F.semi, 'linguagens', RX, 446, 16);
+  const swatch = [T.accent, T.violet, T.orchid, T.accentSoft, T.muted];
   let lx = RX;
   const seg = langs.map(([n, v], i) => {
     const w = ((RR - RX) * v) / ltot, x = lx; lx += w;
     const cx = RX + (i % 2) * 170, cy = 500 + Math.floor(i / 2) * 24;
-    put(F.regular, `${n} ${Math.round((100 * v) / ltot)}%`, cx + 20, cy, 14, {}, T.ink);
+    put(F.text, `${n} ${Math.round((100 * v) / ltot)}%`, cx + 20, cy, 14);
     return `<rect class="seg" style="animation-delay:${r2(1.1 + i * 0.08)}s" x="${r1(x)}" y="462" width="${r1(Math.max(1, w - 2))}" height="12" fill="${swatch[i]}"/>`
       + `<rect x="${cx}" y="${cy - 11}" width="12" height="12" rx="2" fill="${swatch[i]}"/>`;
   }).join('');
 
   const css = `
     .col{animation:rise .9s ${T.expoOut} both}
-    .bar{transform-box:fill-box;transform-origin:50% 100%;animation:up .8s ${T.power3Out} both}
+    .bar{transform-box:fill-box;transform-origin:50% 100%;animation:up .8s ${T.expoOut} both}
     .seg{transform-box:fill-box;transform-origin:0 50%;animation:out .9s ${T.expoOut} both}
-    @keyframes rise{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+    @keyframes rise{from{transform:translateY(14px);opacity:0}}
     @keyframes up{from{transform:scaleY(0)}}
     @keyframes out{from{transform:scaleX(0)}}
     @media (prefers-reduced-motion:reduce){.col,.bar,.seg{animation:none}}`;
   const label = `${cal.totalContributions} contribuições no último ano, sequência atual de ${plural(cur, 'dia', 'dias')} e maior de ${plural(best, 'dia', 'dias')}. `
     + `Linguagens: ${langs.map(([n, v]) => `${n} ${Math.round((100 * v) / ltot)}%`).join(', ')}.`;
-  save('metricas.svg', svg(W, H, label, css, `<rect width="${W}" height="${H}" rx="10" fill="${T.paper}"/>\n${cols}\n${lines}${bars}${seg}\n${paths.join('\n')}`));
+  save('metricas.svg', svg(W, H, label, css, `${card(W, H)}\n${cols}\n${lines}${bars}${seg}\n${paths.join('\n')}`));
 }
 
 if (MODE === 'metricas') await metricas('cristianprevot05-web');
-else { topo(); ferramentas(); retrato(); }
+else {
+  topo();
+  titulo('titulo-prazer', 'MUITO PRAZER.', { h: 270, chips: [['monitoramento de redes', T.violet, T.paper, 170, 222, -3], ['Rio de Janeiro', T.accent, T.ink, 420, 230, 4], ['código aberto', T.paper, T.ink, 620, 218, -2]] });
+  fitas();
+  titulo('titulo-projetos', 'PROJETOS', { note: { text: 'dá pra abrir o código', x: 640, y: 92, arrow: arrowPath(800, 110, 850, 150, 830, 188) } });
+  projeto('projeto-central', 'central.jpg', 1, 3, 'Tela inicial da Central de Comunicados: 118 clientes sem internet, status da rede nos últimos 30 dias e o resumo das quedas.');
+  projeto('projeto-monitoramento', 'monitoramento.jpg', 2, 3, 'Dois painéis no Grafana: à esquerda, três eventos de OLT abertos, todos de PON perto do limite de ONUs; à direita, a fila de reparo de CTO vinda do IXC, sem OS no momento.');
+  projeto('projeto-sofia', 'sofia.jpg', 3, 3, 'Tela da Sofia, o Agente FlexNet, com a mensagem de boas-vindas e o campo para a consulta técnica.');
+  titulo('titulo-ferramentas', 'FERRAMENTAS');
+  ferramentas();
+  titulo('titulo-atividade', 'ATIVIDADE', { note: { text: 'atualiza todo dia', x: 640, y: 96, rot: -4 } });
+  contato();
+}
