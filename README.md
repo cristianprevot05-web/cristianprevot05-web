@@ -1,5 +1,7 @@
-<!-- Os SVGs de assets/ são gerados por tools/gerar.mjs (npm run assets), com a direção do site da Agência Axle -->
-<a href="https://cristianprevot05-web.github.io"><img width="100%" src="assets/topo.svg" alt="Hello, I’m Cristian Prevot. I monitor networks: OLT, CTO and links. I turn Zabbix alerts into Grafana panels. I build web apps in React and Next.js. I write AI agents that run locally. I draw 3D on the web with Three.js. Rio de Janeiro. Retrato desenhado com caracteres, com uma lente que mostra a foto." /></a>
+<!-- Os SVGs de assets/ são gerados por tools/gerar.mjs (npm run assets), com a direção do site da Agência Axle. Versão em inglês: README.en.md -->
+<p align="right"><b>Português</b> &nbsp;/&nbsp; <a href="README.en.md">English</a></p>
+
+<a href="https://cristianprevot05-web.github.io"><img width="100%" src="assets/topo.svg" alt="Olá, eu sou Cristian Prevot. Monitoro redes: OLT, CTO e links. Monto painéis no Grafana com o Zabbix. Crio apps web em React e Next.js. Escrevo agentes de IA que rodam local. Desenho 3D na web com Three.js. Rio de Janeiro. Retrato desenhado com caracteres, com uma lente que mostra a foto." /></a>
 
 <img width="100%" src="assets/titulo-prazer.svg" alt="Muito prazer." />
 

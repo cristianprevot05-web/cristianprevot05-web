@@ -63,7 +63,13 @@ const svg = (w, h, label, css, body) =>
 ${body}
 </svg>\n`;
 const card = (w, h) => `<rect width="${w}" height="${h}" rx="12" fill="${T.ink}"/>`;
-const save = (name, s) => { writeFileSync(new URL(name, OUT), s); console.log(name, (s.length / 1024).toFixed(1) + 'KB'); };
+// Idioma: cada SVG com texto sai em PT (nome.svg) e EN (nome-en.svg).
+let LANG = 'pt';
+const tr = (pt, en) => (LANG === 'en' ? en : pt);
+const save = (name, s) => {
+  const f = LANG === 'en' ? name.replace(/\.svg$/, '-en.svg') : name;
+  writeFileSync(new URL(f, OUT), s); console.log(f, (s.length / 1024).toFixed(1) + 'KB');
+};
 const foto = (n) => readFileSync(here(`fotos/${n}`));
 const dataUri = (b) => `data:image/jpeg;base64,${b.toString('base64')}`;
 
@@ -126,7 +132,7 @@ function topo() {
 
   // Título digitado com o cursor magenta.
   const SIZE = 88, X = 48, ch = capH(F.display, SIZE);
-  const heads = ['HELLO, I’M', 'CRISTIAN', 'PREVOT.'].map((s, i) => letters(F.display, s, X, 200 + i * 84, SIZE, 0.005));
+  const heads = [tr('OLÁ, EU SOU', 'HELLO, I’M'), 'CRISTIAN', 'PREVOT.'].map((s, i) => letters(F.display, s, X, 200 + i * 84, SIZE, 0.005));
   const glyphs = heads.flatMap((l, i) => l.map((g) => ({ ...g, base: 200 + i * 84 })));
   const T0 = 1.55, STEP = 0.042, typed = [];
   let caretKf = '';
@@ -141,13 +147,19 @@ function topo() {
 
   // Sublinhado à mão no sobrenome, depois a linha que se digita e se apaga sozinha.
   const mx1 = X + F.display.getAdvanceWidth('PREVOT', SIZE, { letterSpacing: 0.005 });
-  const PHRASES = [
+  const PHRASES = tr([
+    'Monitoro redes: OLT, CTO e links.',
+    'Monto painéis no Grafana com o Zabbix.',
+    'Crio apps web em React e Next.js.',
+    'Escrevo agentes de IA que rodam local.',
+    'Desenho 3D na web com Three.js.',
+  ], [
     'I monitor networks: OLT, CTO and links.',
     'I turn Zabbix alerts into Grafana panels.',
     'I build web apps in React and Next.js.',
     'I write AI agents that run locally.',
     'I draw 3D on the web with Three.js.',
-  ];
+  ]);
   const LY = 450, LS = 22, lch = capH(F.semi, LS), TY = 0.045, HOLD = 2.4, ER = 0.02, GAP = 0.4, S0 = r2(typeEnd + 0.5);
   const lines = PHRASES.map((s) => letters(F.semi, s, X, LY, LS));
   const C = lines.reduce((a, l) => a + l.length * (TY + ER) + HOLD + GAP, 0);
@@ -239,11 +251,11 @@ ${lenses}
 <path class="draw" style="animation-delay:${r2(typeEnd + 0.1)}s" pathLength="1" d="${handLine(X - 2, mx1 + 4, 384, 4)}" fill="none" stroke="${T.accent}" stroke-width="3" stroke-linecap="round"/>
 <g fill="${T.paper}">${loopSvg}</g>
 <rect class="caret2" width="3" height="${r1(lch + 6)}" fill="${T.accent}" transform="translate(${r1(end0.x + end0.w + 2)} ${r1(LY - lch - 2)})"/>
-${note('that’s me', 590, 150, { rot: -7, delay: 3.0, fill: T.paper, arrow: arrowPath(712, 132, 760, 118, 790, 172) })}
+${note(tr('esse sou eu', 'that’s me'), 590, 150, { rot: -7, delay: 3.0, fill: T.paper, arrow: arrowPath(712, 132, 760, 118, 790, 172) })}
 <g class="intro loader"><rect width="${W}" height="${H}" rx="12" fill="${T.ink}"/>${loader}<path d="${sub.d}" fill="${T.muted}"/></g>
 <g class="intro px">${pixels}</g>`;
 
-  save('topo.svg', svg(W, H, `Hello, I’m Cristian Prevot. ${PHRASES.join(' ')} Rio de Janeiro. Retrato desenhado com caracteres, com uma lente que mostra a foto.`, css, body));
+  save('topo.svg', svg(W, H, `${tr('Olá, eu sou', 'Hello, I’m')} Cristian Prevot. ${PHRASES.join(' ')} Rio de Janeiro. ${tr('Retrato desenhado com caracteres, com uma lente que mostra a foto.', 'Portrait drawn in characters, with a lens that shows the photo.')}`, css, body));
 }
 
 // ── Fitas: duas faixas que se cruzam, com o texto correndo nelas ──
@@ -267,9 +279,9 @@ function fitas() {
   };
   const bands = [
     { id: 'a', band: T.violet, ink: T.paper, dir: -1, segs: [[[-160, 250], [120, 250], [250, 58], [528, 84]], [[528, 84], [806, 110], [900, 232], [1160, 56]]],
-      say: 'MONITORAMENTO DE REDES × OLT, CTO E LINK × PAINÉIS NO GRAFANA × ZABBIX E IXC × ' },
+      say: tr('MONITORAMENTO DE REDES × OLT, CTO E LINK × PAINÉIS NO GRAFANA × ZABBIX E IXC × ', 'NETWORK MONITORING × OLT, CTO AND LINKS × GRAFANA DASHBOARDS × ZABBIX AND IXC × ') },
     { id: 'b', band: T.accent, ink: T.ink, dir: 1, segs: [[[-160, 58], [150, 30], [290, 250], [570, 226]], [[570, 226], [850, 202], [920, 76], [1160, 252]]],
-      say: 'RIO DE JANEIRO × AUTOMAÇÃO × AGENTES DE IA × AS FERRAMENTAS QUE FALTAM × ' },
+      say: tr('RIO DE JANEIRO × AUTOMAÇÃO × AGENTES DE IA × AS FERRAMENTAS QUE FALTAM × ', 'RIO DE JANEIRO × AUTOMATION × AI AGENTS × THE TOOLS THAT ARE MISSING × ') },
   ];
   const defs = new Map();
   let css = '', body = '';
@@ -300,12 +312,13 @@ function fitas() {
   }
   const defsSvg = `<defs>${[...defs.values()].map((g) => `<path id="${g.id}" d="${g.d}" fill="${g.fill}"/>`).join('')}</defs>`;
   css += `@media (prefers-reduced-motion:reduce){use{animation-play-state:paused}}`;
-  save('fitas.svg', svg(W, H, `Duas fitas que se cruzam: ${bands.map((b) => b.say.replace(/ × $/, '').toLowerCase()).join('; ')}.`, css, `${card(W, H)}\n${defsSvg}\n${body}`));
+  save('fitas.svg', svg(W, H, `${tr('Duas fitas que se cruzam', 'Two crossing ribbons')}: ${bands.map((b) => b.say.replace(/ × $/, '').toLowerCase()).join('; ')}.`, css, `${card(W, H)}\n${defsSvg}\n${body}`));
 }
 
 // ── Títulos de seção com o eco violeta e magenta do "Muito prazer." ──
+const fit = (s, max = 920) => { const w = text(F.display, s, 0, 0, 150, { ls: 0.005 }).w; return w > max ? Math.floor((150 * max) / w) : 150; };
 function titulo(name, s, { note: n, chips = [], h = 210 } = {}) {
-  const W = 1000, H = h, SIZE = 150, t = text(F.display, s, 40, 162, SIZE, { ls: 0.005 }), off = r1(SIZE * 0.42);
+  const W = 1000, H = h, SIZE = fit(s), t = text(F.display, s, 40, 162, SIZE, { ls: 0.005 }), off = r1(SIZE * 0.42);
   const chipSvg = chips.map(([label, fill, ink, x, y, rot], i) => {
     const l = text(F.semi, label, 0, 0, 17), w = l.w + 36;
     return `<g class="bob" style="animation-delay:${r2(0.9 + i * 0.12)}s,${r2(i * 0.7)}s"><g transform="translate(${x} ${y}) rotate(${rot})"><rect x="${r1(-w / 2)}" y="-19" width="${r1(w)}" height="38" rx="19" fill="${fill}"/><path transform="translate(${r1(-l.w / 2)} 6)" d="${l.d}" fill="${ink}"/></g></g>`;
@@ -375,11 +388,11 @@ function ferramentas() {
 // ── Contato: o letreiro "Vamos conversar?" que corre, com o X em degradê ──
 function contato() {
   const W = 1000, H = 330, SIZE = 128, Y = 168;
-  const word = text(F.display, 'VAMOS CONVERSAR?', 0, Y, SIZE, { ls: 0.005 });
+  const word = text(F.display, tr('VAMOS CONVERSAR?', 'SHALL WE TALK?'), 0, Y, SIZE, { ls: 0.005 });
   const x = text(F.display, '×', 0, Y, SIZE);
   const gap = 40, unit = word.w + gap + x.w + gap;
   const strip = [0, 1, 2].map((i) => `<path transform="translate(${r1(i * unit)} 0)" d="${word.d}" fill="${T.paper}"/><path transform="translate(${r1(i * unit + word.w + gap)} 0)" d="${x.d}" fill="url(#x)"/>`).join('');
-  const pill = text(F.semi, 'Falar comigo no LinkedIn', 0, 0, 18), pw = pill.w + 44;
+  const pill = text(F.semi, tr('Falar comigo no LinkedIn', 'Talk to me on LinkedIn'), 0, 0, 18), pw = pill.w + 44;
   const css = `
     .run{animation:run 16s linear infinite}
     @keyframes run{to{transform:translateX(-${r1(unit)}px)}}
@@ -390,10 +403,10 @@ function contato() {
   const body = `${card(W, H)}
 <defs><linearGradient id="x" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${T.violet}"/><stop offset="1" stop-color="${T.accent}"/></linearGradient></defs>
 <g class="run">${strip}</g>
-${note('é por aqui', 470, 268, { rot: -4, delay: 0.6, arrow: arrowPath(600, 256, 650, 226, 690, 262) })}
+${note(tr('é por aqui', 'right here'), 470, 268, { rot: -4, delay: 0.6, arrow: arrowPath(600, 256, 650, 226, 690, 262) })}
 <g class="rise" style="animation-delay:.4s"><rect x="${W - 48 - pw}" y="236" width="${r1(pw)}" height="52" rx="26" fill="${T.accent}"/><path transform="translate(${r1(W - 48 - pw + 22)} 268)" d="${pill.d}" fill="${T.ink}"/></g>
 <path d="${text(F.text, 'Rio de Janeiro', 48, 268, 15).d}" fill="${T.muted}"/>`;
-  save('contato.svg', svg(W, H, 'Vamos conversar? Falar comigo no LinkedIn.', css, body));
+  save('contato.svg', svg(W, H, tr('Vamos conversar? Falar comigo no LinkedIn.', 'Shall we talk? Talk to me on LinkedIn.'), css, body));
 }
 
 // ── Métricas: calendário isométrico e números do último ano, com dados reais da API ──
@@ -428,6 +441,7 @@ async function metricas(login) {
   let langs = Object.entries(lang).sort((a, b) => b[1] - a[1]);
   if (langs.length > 5) langs = [...langs.slice(0, 4), ['Outras', langs.slice(4).reduce((a, l) => a + l[1], 0)]];
 
+  for (LANG of ['pt', 'en']) {
   const W = 1000, H = 576;
   // Isometria: semana anda para a direita e para baixo, dia da semana para a esquerda e para baixo.
   const s = 10.2, a = s * Math.cos(Math.PI / 6), b = s / 2, ox = 105, oy = 84, g = 0.1;
@@ -450,18 +464,18 @@ async function metricas(login) {
 
   const paths = [];
   const put = (f, str, x, y, size, o = {}, fill = T.paper) => { paths.push(`<path d="${text(f, str, x, y, size, o).d}" fill="${fill}"/>`); };
-  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  const plural = (n, um, varios) => `${n} ${n === 1 ? tr(um, 'day') : tr(varios, 'days')}`;
   const [yy, mm, dd] = top.date.split('-');
 
   // Coluna da direita: o total e as linhas.
   const RX = 640, RR = 960;
   put(F.display, String(cal.totalContributions), RX, 116, 92);
-  put(F.text, 'contribuições no último ano', RX, 146, 17, {}, T.muted);
+  put(F.text, tr('contribuições no último ano', 'contributions in the last year'), RX, 146, 17, {}, T.muted);
   const rows = [
-    ['sequência atual', plural(cur, 'dia', 'dias')],
-    ['maior sequência', plural(best, 'dia', 'dias')],
-    ['melhor dia', top.contributionCount ? `${top.contributionCount} em ${dd}/${mm}/${yy}` : 'nenhum ainda'],
-    ['repositórios públicos', String(u.repositories.totalCount)],
+    [tr('sequência atual', 'current streak'), plural(cur, 'dia', 'dias')],
+    [tr('maior sequência', 'longest streak'), plural(best, 'dia', 'dias')],
+    [tr('melhor dia', 'best day'), top.contributionCount ? tr(`${top.contributionCount} em ${dd}/${mm}/${yy}`, `${top.contributionCount} on ${mm}/${dd}/${yy}`) : tr('nenhum ainda', 'none yet')],
+    [tr('repositórios públicos', 'public repositories'), String(u.repositories.totalCount)],
   ];
   const lines = rows.map(([k, v], i) => {
     const y = 200 + i * 46;
@@ -471,21 +485,21 @@ async function metricas(login) {
   }).join('');
 
   // Embaixo: dias da semana e linguagens.
-  put(F.semi, 'por dia da semana', 40, 446, 16);
+  put(F.semi, tr('por dia da semana', 'by weekday'), 40, 446, 16);
   const wmax = Math.max(1, ...wk);
-  const bars = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((n, i) => {
+  const bars = tr(['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']).map((n, i) => {
     const x = 40 + i * 74, bh = wk[i] ? Math.max(3, (wk[i] / wmax) * 52) : 1;
     put(F.text, n, x + 22, 546, 14, { anchor: 'middle' }, T.muted);
     if (wk[i]) put(F.semi, String(wk[i]), x + 22, 520 - bh - 7, 13, { anchor: 'middle' });
     return `<rect class="bar" style="animation-delay:${r2(1 + i * 0.06)}s" x="${x + 4}" y="${520 - bh}" width="36" height="${r1(bh)}" rx="2" fill="${wk[i] === wmax ? T.accent : T.violet}"/>`;
   }).join('');
-  put(F.semi, 'linguagens', RX, 446, 16);
+  put(F.semi, tr('linguagens', 'languages'), RX, 446, 16);
   const swatch = [T.accent, T.violet, T.orchid, T.accentSoft, T.muted];
   let lx = RX;
   const seg = langs.map(([n, v], i) => {
     const w = ((RR - RX) * v) / ltot, x = lx; lx += w;
     const cx = RX + (i % 2) * 170, cy = 500 + Math.floor(i / 2) * 24;
-    put(F.text, `${n} ${Math.round((100 * v) / ltot)}%`, cx + 20, cy, 14);
+    put(F.text, `${n === 'Outras' ? tr('Outras', 'Other') : n} ${Math.round((100 * v) / ltot)}%`, cx + 20, cy, 14);
     return `<rect class="seg" style="animation-delay:${r2(1.1 + i * 0.08)}s" x="${r1(x)}" y="462" width="${r1(Math.max(1, w - 2))}" height="12" fill="${swatch[i]}"/>`
       + `<rect x="${cx}" y="${cy - 11}" width="12" height="12" rx="2" fill="${swatch[i]}"/>`;
   }).join('');
@@ -498,22 +512,27 @@ async function metricas(login) {
     @keyframes up{from{transform:scaleY(0)}}
     @keyframes out{from{transform:scaleX(0)}}
     @media (prefers-reduced-motion:reduce){.col,.bar,.seg{animation:none}}`;
-  const label = `${cal.totalContributions} contribuições no último ano, sequência atual de ${plural(cur, 'dia', 'dias')} e maior de ${plural(best, 'dia', 'dias')}. `
-    + `Linguagens: ${langs.map(([n, v]) => `${n} ${Math.round((100 * v) / ltot)}%`).join(', ')}.`;
+  const label = tr(`${cal.totalContributions} contribuições no último ano, sequência atual de ${plural(cur, 'dia', 'dias')} e maior de ${plural(best, 'dia', 'dias')}. `, `${cal.totalContributions} contributions in the last year, current streak of ${plural(cur, 'dia', 'dias')} and longest of ${plural(best, 'dia', 'dias')}. `)
+    + `${tr('Linguagens', 'Languages')}: ${langs.map(([n, v]) => `${n} ${Math.round((100 * v) / ltot)}%`).join(', ')}.`;
   save('metricas.svg', svg(W, H, label, css, `${card(W, H)}\n${cols}\n${lines}${bars}${seg}\n${paths.join('\n')}`));
+  }
+  LANG = 'pt';
 }
 
 if (MODE === 'metricas') await metricas('cristianprevot05-web');
 else {
-  topo();
-  titulo('titulo-prazer', 'MUITO PRAZER.', { h: 270, chips: [['monitoramento de redes', T.violet, T.paper, 170, 222, -3], ['Rio de Janeiro', T.accent, T.ink, 420, 230, 4], ['código aberto', T.paper, T.ink, 620, 218, -2]] });
-  fitas();
-  titulo('titulo-projetos', 'PROJETOS', { note: { text: 'dá pra abrir o código', x: 640, y: 92, arrow: arrowPath(800, 110, 850, 150, 830, 188) } });
+  for (LANG of ['pt', 'en']) {
+    topo();
+    titulo('titulo-prazer', tr('MUITO PRAZER.', 'NICE TO MEET YOU.'), { h: 270, chips: [[tr('monitoramento de redes', 'network monitoring'), T.violet, T.paper, 170, 222, -3], ['Rio de Janeiro', T.accent, T.ink, 420, 230, 4], [tr('código aberto', 'open source'), T.paper, T.ink, 620, 218, -2]] });
+    fitas();
+    titulo('titulo-projetos', tr('PROJETOS', 'PROJECTS'), { note: { text: tr('dá pra abrir o código', 'you can open the code'), x: 640, y: 92, arrow: arrowPath(800, 110, 850, 150, 830, 188) } });
+    titulo('titulo-ferramentas', tr('FERRAMENTAS', 'TOOLS'));
+    titulo('titulo-atividade', tr('ATIVIDADE', 'ACTIVITY'), { note: { text: tr('atualiza todo dia', 'updates every day'), x: 640, y: 96, rot: -4 } });
+    contato();
+  }
+  LANG = 'pt';
   projeto('projeto-central', 'central.jpg', 1, 3, 'Tela inicial da Central de Comunicados: 118 clientes sem internet, status da rede nos últimos 30 dias e o resumo das quedas.');
   projeto('projeto-monitoramento', 'monitoramento.jpg', 2, 3, 'Dois painéis no Grafana: à esquerda, três eventos de OLT abertos, todos de PON perto do limite de ONUs; à direita, a fila de reparo de CTO vinda do IXC, sem OS no momento.');
   projeto('projeto-sofia', 'sofia.jpg', 3, 3, 'Tela da Sofia, o Agente FlexNet, com a mensagem de boas-vindas e o campo para a consulta técnica.');
-  titulo('titulo-ferramentas', 'FERRAMENTAS');
   ferramentas();
-  titulo('titulo-atividade', 'ATIVIDADE', { note: { text: 'atualiza todo dia', x: 640, y: 96, rot: -4 } });
-  contato();
 }
