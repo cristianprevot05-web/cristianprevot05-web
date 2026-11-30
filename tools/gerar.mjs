@@ -73,10 +73,42 @@ const save = (name, s) => {
 const foto = (n) => readFileSync(here(`fotos/${n}`));
 const dataUri = (b) => `data:image/jpeg;base64,${b.toString('base64')}`;
 
-// Traço à mão (as marcações do "Muito prazer"): uma linha que treme pouco, desenhada por dasharray.
-const handLine = (x0, x1, y, lift = 3) => {
-  const m = (x0 + x1) / 2;
-  return `M${r1(x0)} ${r1(y + lift)}C${r1(x0 + (m - x0) * 0.5)} ${r1(y - lift)} ${r1(m)} ${r1(y + lift)} ${r1(m + 4)} ${r1(y)}S${r1(x1 - 20)} ${r1(y - lift)} ${r1(x1)} ${r1(y + 1)}`;
+// Pincelada (a mesma do site e da Axle): pressão no começo, ponta que afina e sobe no fim.
+// O contorno é preenchido e uma máscara com a linha central desenha o traço por dasharray.
+function brush([p0, p1, p2, p3], W, { seed = 1, start = 0.5, n = 64, ext = 1 } = {}) {
+  const B = (t) => { const u = 1 - t; return [0, 1].map((k) => u * u * u * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t * t * t * p3[k]); };
+  const D = (t) => { const u = 1 - t; return [0, 1].map((k) => 3 * u * u * (p1[k] - p0[k]) + 6 * u * t * (p2[k] - p1[k]) + 3 * t * t * (p3[k] - p2[k])); };
+  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const width = (t) => W * (start + (1 - start) * ss(0, 0.12, t)) * Math.pow(1 - ss(0.42, 1, t), 0.85)
+    * (1 + 0.07 * Math.sin(t * 19 + seed) + 0.04 * Math.sin(t * 43 + seed * 2));
+  const L = [], R = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, [x, y] = B(t), [dx, dy] = D(t), len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len, h = Math.max(width(t), W * 0.03) / 2;
+    L.push([x + nx * h, y + ny * h]);
+    R.push([x - nx * h, y - ny * h]);
+  }
+  // Round cap at the start, from the right edge round the back to the left edge.
+  const [sx, sy] = B(0), [tx, ty] = D(0), a0 = Math.atan2(ty, tx), h0 = width(0) / 2;
+  const cap = [];
+  for (let k = 1; k < 8; k++) { const a = a0 + 1.5 * Math.PI - (k * Math.PI) / 8; cap.push([sx + Math.cos(a) * h0, sy + Math.sin(a) * h0]); }
+  const ring = [...L, ...R.reverse(), ...cap];
+  const f = (v) => +v.toFixed(1);
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const m0 = mid(ring.at(-1), ring[0]);
+  let d = `M${f(m0[0])} ${f(m0[1])}`;
+  ring.forEach((p, i) => { const m = mid(p, ring[(i + 1) % ring.length]); d += `Q${f(p[0])} ${f(p[1])} ${f(m[0])} ${f(m[1])}`; });
+  // The centre line, a little past both ends so the mask never shows a cap.
+  const unit = ([x, y]) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+  const [ux, uy] = unit(D(0)), [vx, vy] = unit(D(1));
+  const e0 = [p0[0] - ux * W * ext, p0[1] - uy * W * ext], e1 = [p3[0] + vx * W * ext, p3[1] + vy * W * ext];
+  const P = (p) => `${f(p[0])} ${f(p[1])}`;
+  const center = `M${P(e0)}L${P(p0)}C${P(p1)} ${P(p2)} ${P(p3)}L${P(e1)}`;
+  return { d: d + 'Z', center };
+}
+const brushLine = (id, x0, x1, y, W, delay, seed = 1.3) => {
+  const L = x1 - x0, b = brush([[x0, y + 4], [x0 + L * 0.31, y - 1], [x0 + L * 0.64, y + 5], [x1, y - 7]], W, { seed });
+  return `<mask id="${id}" maskUnits="userSpaceOnUse"><path class="draw" style="animation-delay:${delay}s" pathLength="1" d="${b.center}" fill="none" stroke="#fff" stroke-width="${W * 2.4}"/></mask><path d="${b.d}" fill="${T.accent}" mask="url(#${id})"/>`;
 };
 const DRAW = `.draw{stroke-dasharray:1;stroke-dashoffset:0;animation:draw .9s ${T.ease} both}@keyframes draw{from{stroke-dashoffset:1}}`;
 
@@ -248,7 +280,7 @@ ${lens('lens-still', (a) => `<circle cx="748" cy="330" r="78"${a}/>`)}`;
 ${lenses}
 <g fill="${T.paper}">${typed.join('')}</g>
 <rect class="caret" width="7" height="${r1(ch)}" fill="${T.accent}" transform="translate(${r1(last.x + last.w + 5)} ${r1(last.base - ch)})"/>
-<path class="draw" style="animation-delay:${r2(typeEnd + 0.1)}s" pathLength="1" d="${handLine(X - 2, mx1 + 4, 384, 4)}" fill="none" stroke="${T.accent}" stroke-width="3" stroke-linecap="round"/>
+${brushLine('u', X - 4, mx1 + 10, 388, 12, r2(typeEnd + 0.1))}
 <g fill="${T.paper}">${loopSvg}</g>
 <rect class="caret2" width="3" height="${r1(lch + 6)}" fill="${T.accent}" transform="translate(${r1(end0.x + end0.w + 2)} ${r1(LY - lch - 2)})"/>
 ${note(tr('esse sou eu', 'that’s me'), 590, 150, { rot: -7, delay: 3.0, fill: T.paper, arrow: arrowPath(712, 132, 760, 118, 790, 172) })}
