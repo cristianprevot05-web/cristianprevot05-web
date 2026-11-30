@@ -1,7 +1,7 @@
 <!-- English version of README.md. The SVGs in assets/ come from tools/gerar.mjs (npm run assets); the -en files carry the English text. -->
 <p align="right"><a href="README.md">Português</a> &nbsp;/&nbsp; <b>English</b></p>
 
-<a href="https://cristianprevot05-web.github.io"><img width="100%" src="assets/topo-en.svg" alt="Hello, I’m Cristian Prevot. I build web systems, from UI to database. I ship apps in React, Next.js and Tailwind. I write APIs in Node, PHP and Python. I write AI agents that run locally. I automate the daily work of an ISP. Rio de Janeiro. Portrait drawn in characters, with a lens that shows the photo." /></a>
+<a href="https://cristianprevot05-web.github.io/en/"><img width="100%" src="assets/topo-en.svg" alt="Hello, I’m Cristian Prevot. I build web systems, from UI to database. I ship apps in React, Next.js and Tailwind. I write APIs in Node, PHP and Python. I write AI agents that run locally. I automate the daily work of an ISP. Rio de Janeiro. Portrait drawn in characters, with a lens that shows the photo." /></a>
 
 <img width="100%" src="assets/titulo-prazer-en.svg" alt="Nice to meet you." />
 
@@ -12,10 +12,10 @@ from a real problem in the operation, from a notice that had to go out faster to
 When the right tool doesn't exist, I write it. Three of those systems are open below, code included.
 
 My portfolio lives at **[Agência Axle](https://agenciaaxle.com/)**, the agency I run with my wife.
-On [my site](https://cristianprevot05-web.github.io), the globe at the top spins with the mouse.
+On [my site](https://cristianprevot05-web.github.io/en/), the portrait at the top is drawn in characters, and a lens that follows the mouse shows the photo.
 
 <a href="https://agenciaaxle.com/"><img src="https://img.shields.io/badge/portfolio-agenciaaxle.com-e23fa8?style=flat-square&labelColor=0b0713" alt="Portfolio: agenciaaxle.com" /></a>
-<a href="https://cristianprevot05-web.github.io"><img src="https://img.shields.io/badge/site-cristianprevot05--web.github.io-5b21d6?style=flat-square&labelColor=0b0713" alt="Site: cristianprevot05-web.github.io" /></a>
+<a href="https://cristianprevot05-web.github.io/en/"><img src="https://img.shields.io/badge/site-cristianprevot05--web.github.io-5b21d6?style=flat-square&labelColor=0b0713" alt="Site: cristianprevot05-web.github.io" /></a>
 <img src="https://komarev.com/ghpvc/?username=cristianprevot05-web&label=visits&color=5b21d6&style=flat-square" alt="Profile visits" />
 
 <img width="100%" src="assets/fitas-en.svg" alt="Two crossing ribbons: web systems, React and Next.js, APIs in Node and PHP, Supabase and PostgreSQL; Rio de Janeiro, automation, AI agents, the tools that are missing." />

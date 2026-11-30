@@ -12,7 +12,7 @@ de um problema real da operação, de um aviso que precisava sair mais rápido a
 Quando a ferramenta certa não existe, eu escrevo. Três desses sistemas estão abertos aqui embaixo, com o código.
 
 O meu portfólio fica na **[Agência Axle](https://agenciaaxle.com/)**, a agência que tenho com a minha esposa.
-No [meu site](https://cristianprevot05-web.github.io), o globo do topo gira com o mouse.
+No [meu site](https://cristianprevot05-web.github.io), o retrato do topo é feito de caracteres e uma lente que segue o mouse mostra a foto.
 
 <a href="https://agenciaaxle.com/"><img src="https://img.shields.io/badge/portf%C3%B3lio-agenciaaxle.com-e23fa8?style=flat-square&labelColor=0b0713" alt="Portfólio: agenciaaxle.com" /></a>
 <a href="https://cristianprevot05-web.github.io"><img src="https://img.shields.io/badge/site-cristianprevot05--web.github.io-5b21d6?style=flat-square&labelColor=0b0713" alt="Site: cristianprevot05-web.github.io" /></a>
