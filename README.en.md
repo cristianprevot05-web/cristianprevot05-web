@@ -1,14 +1,15 @@
 <!-- English version of README.md. The SVGs in assets/ come from tools/gerar.mjs (npm run assets); the -en files carry the English text. -->
 <p align="right"><a href="README.md">Português</a> &nbsp;/&nbsp; <b>English</b></p>
 
-<a href="https://cristianprevot05-web.github.io"><img width="100%" src="assets/topo-en.svg" alt="Hello, I’m Cristian Prevot. I monitor networks: OLT, CTO and links. I turn Zabbix alerts into Grafana panels. I build web apps in React and Next.js. I write AI agents that run locally. I draw 3D on the web with Three.js. Rio de Janeiro. Portrait drawn in characters, with a lens that shows the photo." /></a>
+<a href="https://cristianprevot05-web.github.io"><img width="100%" src="assets/topo-en.svg" alt="Hello, I’m Cristian Prevot. I build web systems, from UI to database. I ship apps in React, Next.js and Tailwind. I write APIs in Node, PHP and Python. I write AI agents that run locally. I automate the daily work of an ISP. Rio de Janeiro. Portrait drawn in characters, with a lens that shows the photo." /></a>
 
 <img width="100%" src="assets/titulo-prazer-en.svg" alt="Nice to meet you." />
 
-I work in **network monitoring at an internet service provider**. I spend the day watching OLTs, CTOs, links and servers,
-and I like turning that sea of alerts into a dashboard anyone on the NOC understands at first glance.
+I build **web systems end to end**: the screen in React or Next.js, the API in Node, PHP or Python,
+the data in Supabase and PostgreSQL. I work at an internet service provider, and almost everything I write starts
+from a real problem in the operation, from a notice that had to go out faster to a technician who needed an answer right away.
 
-When the right tool doesn't exist, I write it. Three of them are open below.
+When the right tool doesn't exist, I write it. Three of those systems are open below, code included.
 
 My portfolio lives at **[Agência Axle](https://agenciaaxle.com/)**, the agency I run with my wife.
 On [my site](https://cristianprevot05-web.github.io), the globe at the top spins with the mouse.
@@ -17,7 +18,7 @@ On [my site](https://cristianprevot05-web.github.io), the globe at the top spins
 <a href="https://cristianprevot05-web.github.io"><img src="https://img.shields.io/badge/site-cristianprevot05--web.github.io-5b21d6?style=flat-square&labelColor=0b0713" alt="Site: cristianprevot05-web.github.io" /></a>
 <img src="https://komarev.com/ghpvc/?username=cristianprevot05-web&label=visits&color=5b21d6&style=flat-square" alt="Profile visits" />
 
-<img width="100%" src="assets/fitas-en.svg" alt="Two crossing ribbons: network monitoring, OLT, CTO and links, Grafana dashboards, Zabbix and IXC; Rio de Janeiro, automation, AI agents, the tools that are missing." />
+<img width="100%" src="assets/fitas-en.svg" alt="Two crossing ribbons: web systems, React and Next.js, APIs in Node and PHP, Supabase and PostgreSQL; Rio de Janeiro, automation, AI agents, the tools that are missing." />
 
 <img width="100%" src="assets/titulo-projetos-en.svg" alt="Projects. You can open the code." />
 

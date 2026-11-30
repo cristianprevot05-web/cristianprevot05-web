@@ -148,17 +148,17 @@ function topo() {
   // Sublinhado à mão no sobrenome, depois a linha que se digita e se apaga sozinha.
   const mx1 = X + F.display.getAdvanceWidth('PREVOT', SIZE, { letterSpacing: 0.005 });
   const PHRASES = tr([
-    'Monitoro redes: OLT, CTO e links.',
-    'Monto painéis no Grafana com o Zabbix.',
-    'Crio apps web em React e Next.js.',
+    'Crio sistemas web do front ao banco.',
+    'Monto apps em React, Next.js e Tailwind.',
+    'Escrevo APIs em Node, PHP e Python.',
     'Escrevo agentes de IA que rodam local.',
-    'Desenho 3D na web com Three.js.',
+    'Automatizo a rotina de um provedor.',
   ], [
-    'I monitor networks: OLT, CTO and links.',
-    'I turn Zabbix alerts into Grafana panels.',
-    'I build web apps in React and Next.js.',
+    'I build web systems, from UI to database.',
+    'I ship apps in React, Next.js and Tailwind.',
+    'I write APIs in Node, PHP and Python.',
     'I write AI agents that run locally.',
-    'I draw 3D on the web with Three.js.',
+    'I automate the daily work of an ISP.',
   ]);
   const LY = 450, LS = 22, lch = capH(F.semi, LS), TY = 0.045, HOLD = 2.4, ER = 0.02, GAP = 0.4, S0 = r2(typeEnd + 0.5);
   const lines = PHRASES.map((s) => letters(F.semi, s, X, LY, LS));
@@ -279,7 +279,7 @@ function fitas() {
   };
   const bands = [
     { id: 'a', band: T.violet, ink: T.paper, dir: -1, segs: [[[-160, 250], [120, 250], [250, 58], [528, 84]], [[528, 84], [806, 110], [900, 232], [1160, 56]]],
-      say: tr('MONITORAMENTO DE REDES × OLT, CTO E LINK × PAINÉIS NO GRAFANA × ZABBIX E IXC × ', 'NETWORK MONITORING × OLT, CTO AND LINKS × GRAFANA DASHBOARDS × ZABBIX AND IXC × ') },
+      say: tr('SISTEMAS WEB × REACT E NEXT.JS × APIS EM NODE E PHP × SUPABASE E POSTGRESQL × ', 'WEB SYSTEMS × REACT AND NEXT.JS × APIS IN NODE AND PHP × SUPABASE AND POSTGRESQL × ') },
     { id: 'b', band: T.accent, ink: T.ink, dir: 1, segs: [[[-160, 58], [150, 30], [290, 250], [570, 226]], [[570, 226], [850, 202], [920, 76], [1160, 252]]],
       say: tr('RIO DE JANEIRO × AUTOMAÇÃO × AGENTES DE IA × AS FERRAMENTAS QUE FALTAM × ', 'RIO DE JANEIRO × AUTOMATION × AI AGENTS × THE TOOLS THAT ARE MISSING × ') },
   ];
@@ -523,7 +523,7 @@ if (MODE === 'metricas') await metricas('cristianprevot05-web');
 else {
   for (LANG of ['pt', 'en']) {
     topo();
-    titulo('titulo-prazer', tr('MUITO PRAZER.', 'NICE TO MEET YOU.'), { h: 270, chips: [[tr('monitoramento de redes', 'network monitoring'), T.violet, T.paper, 170, 222, -3], ['Rio de Janeiro', T.accent, T.ink, 420, 230, 4], [tr('código aberto', 'open source'), T.paper, T.ink, 620, 218, -2]] });
+    titulo('titulo-prazer', tr('MUITO PRAZER.', 'NICE TO MEET YOU.'), { h: 270, chips: [[tr('sistemas web', 'web systems'), T.violet, T.paper, 170, 222, -3], ['Rio de Janeiro', T.accent, T.ink, 420, 230, 4], [tr('código aberto', 'open source'), T.paper, T.ink, 620, 218, -2]] });
     fitas();
     titulo('titulo-projetos', tr('PROJETOS', 'PROJECTS'), { note: { text: tr('dá pra abrir o código', 'you can open the code'), x: 640, y: 92, arrow: arrowPath(800, 110, 850, 150, 830, 188) } });
     titulo('titulo-ferramentas', tr('FERRAMENTAS', 'TOOLS'));

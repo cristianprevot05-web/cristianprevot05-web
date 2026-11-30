@@ -1,14 +1,15 @@
 <!-- Os SVGs de assets/ são gerados por tools/gerar.mjs (npm run assets), com a direção do site da Agência Axle. Versão em inglês: README.en.md -->
 <p align="right"><b>Português</b> &nbsp;/&nbsp; <a href="README.en.md">English</a></p>
 
-<a href="https://cristianprevot05-web.github.io"><img width="100%" src="assets/topo.svg" alt="Olá, eu sou Cristian Prevot. Monitoro redes: OLT, CTO e links. Monto painéis no Grafana com o Zabbix. Crio apps web em React e Next.js. Escrevo agentes de IA que rodam local. Desenho 3D na web com Three.js. Rio de Janeiro. Retrato desenhado com caracteres, com uma lente que mostra a foto." /></a>
+<a href="https://cristianprevot05-web.github.io"><img width="100%" src="assets/topo.svg" alt="Olá, eu sou Cristian Prevot. Crio sistemas web do front ao banco. Monto apps em React, Next.js e Tailwind. Escrevo APIs em Node, PHP e Python. Escrevo agentes de IA que rodam local. Automatizo a rotina de um provedor. Rio de Janeiro. Retrato desenhado com caracteres, com uma lente que mostra a foto." /></a>
 
 <img width="100%" src="assets/titulo-prazer.svg" alt="Muito prazer." />
 
-Trabalho com **monitoramento de redes num provedor de internet**. Passo o dia de olho em OLT, CTO, link e servidor,
-e gosto de transformar esse mar de alertas num painel que qualquer pessoa do NOC entende de primeira.
+Programo **sistemas web de ponta a ponta**: a tela em React ou Next.js, a API em Node, PHP ou Python,
+os dados no Supabase e no PostgreSQL. Trabalho num provedor de internet, e quase tudo que escrevo nasce
+de um problema real da operação, de um aviso que precisava sair mais rápido a um técnico que precisava de resposta na hora.
 
-Quando a ferramenta certa não existe, eu escrevo. Três delas estão abertas aqui embaixo.
+Quando a ferramenta certa não existe, eu escrevo. Três desses sistemas estão abertos aqui embaixo, com o código.
 
 O meu portfólio fica na **[Agência Axle](https://agenciaaxle.com/)**, a agência que tenho com a minha esposa.
 No [meu site](https://cristianprevot05-web.github.io), o globo do topo gira com o mouse.
@@ -17,7 +18,7 @@ No [meu site](https://cristianprevot05-web.github.io), o globo do topo gira com 
 <a href="https://cristianprevot05-web.github.io"><img src="https://img.shields.io/badge/site-cristianprevot05--web.github.io-5b21d6?style=flat-square&labelColor=0b0713" alt="Site: cristianprevot05-web.github.io" /></a>
 <img src="https://komarev.com/ghpvc/?username=cristianprevot05-web&label=visitas&color=5b21d6&style=flat-square" alt="Visitas ao perfil" />
 
-<img width="100%" src="assets/fitas.svg" alt="Duas fitas que se cruzam: monitoramento de redes, OLT, CTO e link, painéis no Grafana, Zabbix e IXC; Rio de Janeiro, automação, agentes de IA, as ferramentas que faltam." />
+<img width="100%" src="assets/fitas.svg" alt="Duas fitas que se cruzam: sistemas web, React e Next.js, APIs em Node e PHP, Supabase e PostgreSQL; Rio de Janeiro, automação, agentes de IA, as ferramentas que faltam." />
 
 <img width="100%" src="assets/titulo-projetos.svg" alt="Projetos. Dá pra abrir o código." />
 
