@@ -1,5 +1,5 @@
 <!-- Os SVGs de assets/ são gerados por tools/gerar.mjs (npm run assets), com a direção do site da Agência Axle -->
-<a href="https://cristianprevot05-web.github.io"><img width="100%" src="assets/topo.svg" alt="Cristian Prevot, Rio de Janeiro. Antes da ligação do cliente. Monitoro a rede de um provedor e escrevo as ferramentas que faltam. Retrato desenhado com caracteres, com uma lente que mostra a foto." /></a>
+<a href="https://cristianprevot05-web.github.io"><img width="100%" src="assets/topo.svg" alt="Hello, I’m Cristian Prevot. I monitor networks: OLT, CTO and links. I turn Zabbix alerts into Grafana panels. I build web apps in React and Next.js. I write AI agents that run locally. I draw 3D on the web with Three.js. Rio de Janeiro. Retrato desenhado com caracteres, com uma lente que mostra a foto." /></a>
 
 <img width="100%" src="assets/titulo-prazer.svg" alt="Muito prazer." />
 

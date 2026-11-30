@@ -126,7 +126,7 @@ function topo() {
 
   // Título digitado com o cursor magenta.
   const SIZE = 88, X = 48, ch = capH(F.display, SIZE);
-  const heads = ['ANTES DA', 'LIGAÇÃO DO', 'CLIENTE.'].map((s, i) => letters(F.display, s, X, 200 + i * 84, SIZE, 0.005));
+  const heads = ['HELLO, I’M', 'CRISTIAN', 'PREVOT.'].map((s, i) => letters(F.display, s, X, 200 + i * 84, SIZE, 0.005));
   const glyphs = heads.flatMap((l, i) => l.map((g) => ({ ...g, base: 200 + i * 84 })));
   const T0 = 1.55, STEP = 0.042, typed = [];
   let caretKf = '';
@@ -139,10 +139,38 @@ function topo() {
   const widest = Math.max(...heads.map((l) => l.at(-1).x + l.at(-1).w));
   if (widest > PX - 40) console.warn('topo: título encosta no retrato', widest);
 
-  // Lede com o sublinhado à mão em "ferramentas que faltam".
-  const L2 = 'e escrevo as ', MARK = 'ferramentas que faltam';
-  const lede = [text(F.text, 'Monitoro a rede de um provedor', X, 432, 20), text(F.text, L2 + MARK + '.', X, 462, 20)];
-  const mx0 = X + F.text.getAdvanceWidth(L2, 20), mx1 = mx0 + F.text.getAdvanceWidth(MARK, 20);
+  // Sublinhado à mão no sobrenome, depois a linha que se digita e se apaga sozinha.
+  const mx1 = X + F.display.getAdvanceWidth('PREVOT', SIZE, { letterSpacing: 0.005 });
+  const PHRASES = [
+    'I monitor networks: OLT, CTO and links.',
+    'I turn Zabbix alerts into Grafana panels.',
+    'I build web apps in React and Next.js.',
+    'I write AI agents that run locally.',
+    'I draw 3D on the web with Three.js.',
+  ];
+  const LY = 450, LS = 22, lch = capH(F.semi, LS), TY = 0.045, HOLD = 2.4, ER = 0.02, GAP = 0.4, S0 = r2(typeEnd + 0.5);
+  const lines = PHRASES.map((s) => letters(F.semi, s, X, LY, LS));
+  const C = lines.reduce((a, l) => a + l.length * (TY + ER) + HOLD + GAP, 0);
+  const pct = (t) => r2((t / C) * 100);
+  let t = 0, loopCss = '', loopSvg = '';
+  const stops = [];
+  lines.forEach((l, p) => {
+    if (l.at(-1).x + l.at(-1).w > PX - 20) console.warn('topo: frase encosta no retrato', PHRASES[p]);
+    stops.push([t, X]);
+    t += GAP;
+    const erase = t + l.length * TY + HOLD;
+    l.forEach((g, i) => {
+      const on = t + i * TY, off = erase + (l.length - 1 - i) * ER;
+      stops.push([on, g.x + g.w], [off, g.x]);
+      if (!g.d) return;
+      loopCss += `@keyframes q${p}_${i}{0%{opacity:0}${pct(on)}%{opacity:1}${pct(off)}%{opacity:0}100%{opacity:0}}`;
+      loopSvg += `<path class="ty${p ? '' : ' first'}" style="animation-name:q${p}_${i}" d="${g.d}"/>`;
+    });
+    t = erase + l.length * ER;
+  });
+  stops.sort((a, b) => a[0] - b[0]);
+  const caret2Kf = stops.map(([s, x]) => `${pct(s)}%{transform:translate(${r1(x + 2)}px,${r1(LY - lch - 2)}px)}`).join('');
+  const end0 = lines[0].at(-1);
 
   // Contador do carregamento, depois os pixels.
   const counts = [0, 4, 11, 19, 28, 37, 49, 61, 72, 83, 91, 97, 100];
@@ -175,7 +203,13 @@ ${lens('lens-still', (a) => `<circle cx="748" cy="330" r="78"${a}/>`)}`;
     .row{animation:on .35s ease both}
     .on{animation:on .01s both}
     @keyframes on{from{opacity:0}}
-    .caret{animation:caret ${r2(typeEnd - T0)}s steps(1,end) ${T0}s both,blink 1.1s steps(1,end) ${r2(typeEnd + 0.3)}s infinite}
+    .caret{animation:caret ${r2(typeEnd - T0)}s steps(1,end) ${T0}s both,gone .01s ${S0}s forwards}
+    /* longhands: no atalho, "none" vira fill-mode e o both some */
+    .ty{opacity:0;animation-duration:${r2(C)}s;animation-timing-function:step-end;animation-delay:${S0}s;animation-iteration-count:infinite;animation-fill-mode:both}.first{opacity:1}
+    ${loopCss}
+    .caret2{opacity:0;animation:caret2 ${r2(C)}s step-end ${S0}s infinite both,blink2 1s ${S0}s infinite}
+    @keyframes blink2{0%,49%{opacity:1}50%,100%{opacity:0}}
+    @keyframes caret2{${caret2Kf}}
     @keyframes caret{${caretKf}100%{transform:translate(${r1(last.x + last.w + 5)}px,${r1(last.base - ch)}px)}}
     @keyframes blink{50%{opacity:0}}
     .rise{animation:rise 1s ${T.expoOut} both}
@@ -191,25 +225,25 @@ ${lens('lens-still', (a) => `<circle cx="748" cy="330" r="78"${a}/>`)}`;
     ${DRAW}
     @media (prefers-reduced-motion:reduce){
       .intro,.px,.lens-move{display:none}.lens-still{display:inline}
-      .row,.on,.caret,.rise,.draw{animation:none}}`;
+      .row,.on,.rise,.draw,.ty,.caret2{animation:none}.caret{display:none}}`;
 
   const outline = text(F.display, 'PREVOT', 40, 640, 250, { ls: 0.01 });
-  const brand = text(F.brand, 'CRISTIAN PREVOT', X, 62, 22);
-  const place = text(F.text, 'Rio de Janeiro', W - 48, 62, 15, { anchor: 'end' });
+  const place = text(F.text, 'Rio de Janeiro', X, 62, 15);
   const body = `${card(W, H)}
 <path d="${outline.d}" fill="none" stroke="${T.orchid}" stroke-opacity=".28" stroke-width="1.5"/>
-<path d="${brand.d}" fill="${T.paper}"/><path d="${place.d}" fill="${T.muted}"/>
+<path d="${place.d}" fill="${T.muted}"/>
 <g>${rows}</g>
 ${lenses}
 <g fill="${T.paper}">${typed.join('')}</g>
 <rect class="caret" width="7" height="${r1(ch)}" fill="${T.accent}" transform="translate(${r1(last.x + last.w + 5)} ${r1(last.base - ch)})"/>
-${lede.map((l, i) => `<path class="rise" style="animation-delay:${r2(2.5 + i * 0.08)}s" d="${l.d}" fill="${T.paper}"/>`).join('')}
-<path class="draw" style="animation-delay:3.1s" pathLength="1" d="${handLine(mx0 - 2, mx1 + 2, 472)}" fill="none" stroke="${T.accent}" stroke-width="2.4" stroke-linecap="round"/>
-${note('esse sou eu', 590, 150, { rot: -7, delay: 3.0, fill: T.paper, arrow: arrowPath(712, 132, 760, 118, 790, 172) })}
+<path class="draw" style="animation-delay:${r2(typeEnd + 0.1)}s" pathLength="1" d="${handLine(X - 2, mx1 + 4, 384, 4)}" fill="none" stroke="${T.accent}" stroke-width="3" stroke-linecap="round"/>
+<g fill="${T.paper}">${loopSvg}</g>
+<rect class="caret2" width="3" height="${r1(lch + 6)}" fill="${T.accent}" transform="translate(${r1(end0.x + end0.w + 2)} ${r1(LY - lch - 2)})"/>
+${note('that’s me', 590, 150, { rot: -7, delay: 3.0, fill: T.paper, arrow: arrowPath(712, 132, 760, 118, 790, 172) })}
 <g class="intro loader"><rect width="${W}" height="${H}" rx="12" fill="${T.ink}"/>${loader}<path d="${sub.d}" fill="${T.muted}"/></g>
 <g class="intro px">${pixels}</g>`;
 
-  save('topo.svg', svg(W, H, 'Cristian Prevot, Rio de Janeiro. Antes da ligação do cliente. Monitoro a rede de um provedor e escrevo as ferramentas que faltam. Retrato desenhado com caracteres, com uma lente que mostra a foto.', css, body));
+  save('topo.svg', svg(W, H, `Hello, I’m Cristian Prevot. ${PHRASES.join(' ')} Rio de Janeiro. Retrato desenhado com caracteres, com uma lente que mostra a foto.`, css, body));
 }
 
 // ── Fitas: duas faixas que se cruzam, com o texto correndo nelas ──
